@@ -3,6 +3,15 @@ import { showCustomToast } from '../../helpers/helpers';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Audio } from 'expo-av';
 
+// Id unico por item. O antigo tasks.length + 1 repetia id depois de deletar
+// um item do meio, e o filtro do deleteTask apagava os dois de uma vez.
+const gerarTaskId = () => String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
+
+// Reatribui ids de listas antigas ja salvas no AsyncStorage: mantem a primeira
+// ocorrencia de cada id e troca as repetidas por um id novo.
+const normalizarIds = (lista) => !Array.isArray(lista) ? [] : lista.map((item, i) => (item?.taskId === undefined || lista.findIndex((outro) => outro?.taskId === item.taskId) !== i ? { ...item, taskId: gerarTaskId() } : item));
+
+
 export const TasksContext = createContext();
 
 export function TasksProvider({ children }) {
@@ -21,7 +30,7 @@ export function TasksProvider({ children }) {
             try {
                 const jsonValue = await AsyncStorage.getItem('@tasks')
                 if (jsonValue) {
-                    setTasks(JSON.parse(jsonValue))
+                    setTasks(normalizarIds(JSON.parse(jsonValue)))
                 }
             } catch (e) {
                 console.error(e)
@@ -44,7 +53,7 @@ export function TasksProvider({ children }) {
 
     const atualizeTasks = (task, taskValue) => {
         const newTask = {
-            taskId: tasks.length + 1,
+            taskId: gerarTaskId(),
             taskContent: task,
             value: taskValue
         }
